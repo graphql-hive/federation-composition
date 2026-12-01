@@ -1,5 +1,40 @@
 # @theguild/federation-composition
 
+## 0.28.0
+
+### Minor Changes
+
+- [#347](https://github.com/graphql-hive/federation-composition/pull/347) [`4b1748e`](https://github.com/graphql-hive/federation-composition/commit/4b1748ef0500862d54858ff903b96bbd8bbda367) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Add a `skipSatisfiability` option to `composeSchemaContract`. A contract only adds `@inaccessible` to an already composed graph, so when the same services composed successfully without the contract, the satisfiability check cannot find anything new. Skipping it cuts roughly 45% of the time spent composing each contract.
+
+  ```ts
+  const base = composeServices(services);
+
+  if (!base.errors) {
+    const contract = composeSchemaContract(services, filter, true, {
+      skipSatisfiability: true,
+    });
+  }
+  ```
+
+  The `@inaccessible` rules that contracts can trigger (for example `REFERENCED_INACCESSIBLE`, `REQUIRED_INACCESSIBLE` and `ONLY_INACCESSIBLE_CHILDREN`) keep running.
+
+- [#347](https://github.com/graphql-hive/federation-composition/pull/347) [`4b1748e`](https://github.com/graphql-hive/federation-composition/commit/4b1748ef0500862d54858ff903b96bbd8bbda367) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Add `composeServicesWithContracts` to compose a supergraph together with its schema contracts.
+
+  Instead of composing all the subgraphs again for every contract, each contract is derived from the composed supergraph: the tag filter is applied to it, and only the rules about `@inaccessible` run, since those are the only ones a contract can fail. The results are the same as `composeServices` followed by `composeSchemaContract` for each contract, at a fraction of the time and memory.
+  The document of a contract reuses the definitions it has in common with the supergraph's document, so each contract adds little memory, however many there are.
+
+  ```ts
+  const { supergraph, contracts } = composeServicesWithContracts(services, [
+    { filter: { include: new Set(["public"]), exclude: new Set() } },
+    {
+      filter: { include: new Set(), exclude: new Set(["internal"]) },
+      removeUnreachableTypes: false,
+    },
+  ]);
+  ```
+
+  When the subgraphs fail to compose, each contract is composed from the subgraphs, as before.
+
 ## 0.27.3
 
 ### Patch Changes
