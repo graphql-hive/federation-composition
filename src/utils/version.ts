@@ -1,4 +1,7 @@
-import { FederationVersion } from "../specifications/federation.js";
+import {
+  compareFederationVersions,
+  FederationVersion,
+} from "../specifications/federation.js";
 
 type UnsupportedVersion = "v2.7" | "v2.8";
 
@@ -10,16 +13,15 @@ export function satisfiesVersionRange(
     "<" | ">=" | ">",
     FederationVersion | UnsupportedVersion,
   ];
-  const versionInRange = parseFloat(ver.replace("v", ""));
-  const detectedVersion = parseFloat(version.replace("v", ""));
+  const comparison = compareFederationVersions(version, ver);
 
   if (sign === "<") {
-    return detectedVersion < versionInRange;
+    return comparison < 0;
   }
 
   if (sign === ">") {
-    return detectedVersion > versionInRange;
+    return comparison > 0;
   }
 
-  return detectedVersion >= versionInRange;
+  return comparison >= 0;
 }

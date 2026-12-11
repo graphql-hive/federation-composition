@@ -126,6 +126,10 @@ export function createSupergraphDocumentNode(validationResult: {
     "v2.7": "v0.4",
     "v2.8": "v0.5",
     "v2.9": "v0.5",
+    "v2.10": "v0.5",
+    "v2.11": "v0.5",
+    "v2.12": "v0.5",
+    "v2.13": "v0.5",
   };
 
   const core = parse(`

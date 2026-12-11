@@ -20,8 +20,10 @@ import {
   visitWithTypeNodeInfo,
 } from "../../graphql/type-node-info.js";
 import {
+  compareFederationVersions,
   createSpecSchema,
   FederationVersion,
+  isFederationVersion,
 } from "../../specifications/federation.js";
 import {
   Link,
@@ -30,6 +32,7 @@ import {
 } from "../../specifications/link.js";
 import { SubgraphStateBuilder } from "../state.js";
 import { AuthenticatedRule } from "./rules/elements/authenticated.js";
+import { CacheTagRules } from "./rules/elements/cache-tag.js";
 import { ComposeDirectiveRules } from "./rules/elements/compose-directive.js";
 import { ContextDirectiveRules } from "./rules/elements/context.js";
 import { CostRule } from "./rules/elements/cost.js";
@@ -159,6 +162,7 @@ export function validateSubgraph(
     FieldSetRules,
     InaccessibleRules,
     InterfaceObjectRules,
+    CacheTagRules,
     AuthenticatedRule,
     PolicyRule,
     RequiresScopesRule,
@@ -518,6 +522,13 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
     }
   }
 
+  if (errors.length === 0) {
+    const connectorsError = unsupportedConnectorsError(links);
+    if (connectorsError) {
+      errors.push(connectorsError);
+    }
+  }
+
   if (errors.length > 0) {
     return {
       errors,
@@ -527,6 +538,43 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
   return {
     links,
   };
+}
+
+/**
+ * Apollo Connectors (`@link` to `https://specs.apollo.dev/connect`, Federation v2.10+)
+ * cannot be composed by this library (Apollo composes them into `@join__directive`),
+ * so a Federation v2.10+ subgraph that links them fails the composition.
+ * Below v2.10 the link is validated like any other.
+ */
+function unsupportedConnectorsError(links: readonly Link[]) {
+  const federationVersion = links.find(
+    (l) => l.identity === "https://specs.apollo.dev/federation",
+  )?.version;
+
+  if (
+    !federationVersion ||
+    !isFederationVersion(federationVersion) ||
+    compareFederationVersions(federationVersion, "v2.10") < 0
+  ) {
+    return null;
+  }
+
+  const connect = links.find(
+    (l) => l.identity === "https://specs.apollo.dev/connect",
+  );
+
+  if (!connect) {
+    return null;
+  }
+
+  return new GraphQLError(
+    `Apollo Connectors (${connect.identity}/${connect.version ?? ""}) are not yet supported.`,
+    {
+      extensions: {
+        code: "UNSUPPORTED_FEATURE",
+      },
+    },
+  );
 }
 
 function isSchemaDefinitionOrExtensionNode(

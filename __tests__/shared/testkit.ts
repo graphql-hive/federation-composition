@@ -20,6 +20,7 @@ import {
   composeServices as guildComposeServices,
   assertCompositionSuccess as originalAssertCompositionSuccess,
 } from "../../src/compose.js";
+import { compareFederationVersions } from "../../src/specifications/federation.js";
 import { createStarsStuff } from "./../fixtures/stars-stuff.js";
 import { graphql } from "./utils.js";
 
@@ -166,6 +167,10 @@ export const versions = [
   "v2.7",
   "v2.8",
   "v2.9",
+  "v2.10",
+  "v2.11",
+  "v2.12",
+  "v2.13",
 ] as const;
 
 export const federationVersionToJoinSpecVersion: Record<
@@ -182,6 +187,10 @@ export const federationVersionToJoinSpecVersion: Record<
   "v2.7": "v0.4",
   "v2.8": "v0.5",
   "v2.9": "v0.5",
+  "v2.10": "v0.5",
+  "v2.11": "v0.5",
+  "v2.12": "v0.5",
+  "v2.13": "v0.5",
 };
 
 type TestAPI = (typeof both)[number];
@@ -203,18 +212,18 @@ export function satisfiesVersionRange(
   version: FederationVersion,
 ) {
   const [sign, ver] = range.split(" ") as ["<" | ">=" | ">", FederationVersion];
-  const versionInRange = parseFloat(ver.replace("v", ""));
-  const detectedVersion = parseFloat(version.replace("v", ""));
+  // Compares major and minor numbers, so that v2.10 is above v2.9.
+  const comparison = compareFederationVersions(version, ver);
 
   if (sign === "<") {
-    return detectedVersion < versionInRange;
+    return comparison < 0;
   }
 
   if (sign === ">") {
-    return detectedVersion > versionInRange;
+    return comparison > 0;
   }
 
-  return detectedVersion >= versionInRange;
+  return comparison >= 0;
 }
 
 export function testImplementations(runTests: (api: TestAPI) => void) {
