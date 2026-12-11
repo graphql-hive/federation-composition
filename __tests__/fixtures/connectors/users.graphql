@@ -1,0 +1,13 @@
+# A regular subgraph composed next to the connectors subgraph of posts.graphql.
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.10", import: ["@key"])
+
+type User @key(fields: "id") {
+  id: ID!
+  name: String
+  email: String
+}
+
+type Query {
+  me: User
+}

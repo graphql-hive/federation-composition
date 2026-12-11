@@ -2,9 +2,9 @@ import { constantCase } from "constant-case";
 import { DocumentNode, GraphQLError } from "graphql";
 import { moveSchemaAndDirectiveDefinitionsToTop } from "./graphql/helpers.js";
 import {
+  compareFederationVersions,
   detectFederationVersion,
   FederationVersion,
-  isFederationVersion,
 } from "./specifications/federation.js";
 import {
   cleanSubgraphStateFromFederationSpec,
@@ -322,8 +322,5 @@ function isVersionHigher<
   $Ver1 extends `v${number}.${number}`,
   $Ver2 extends `v${number}.${number}`,
 >(sourceVersion: $Ver1, targetVersion: $Ver2): boolean {
-  const sourceVersionParts = Number(sourceVersion.replace("v", ""));
-  const targetVersionParts = Number(targetVersion.replace("v", ""));
-
-  return sourceVersionParts > targetVersionParts;
+  return compareFederationVersions(sourceVersion, targetVersion) > 0;
 }
