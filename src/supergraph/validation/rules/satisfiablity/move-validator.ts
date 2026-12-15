@@ -365,7 +365,10 @@ export class MoveValidator {
       !isFieldEdge(edge) ||
       edge.move.provided ||
       !edge.head.typeState ||
-      edge.head.typeState.kind !== "object"
+      // @interfaceObject types are represented as interfaces,
+      // their @external fields must not be treated as locally resolvable.
+      (edge.head.typeState.kind !== "object" &&
+        edge.head.typeState.kind !== "interface")
     ) {
       return false;
     }

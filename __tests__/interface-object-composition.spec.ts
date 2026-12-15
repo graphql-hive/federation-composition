@@ -1223,5 +1223,74 @@ testImplementations((api) => {
 
       assertCompositionSuccess(result);
     });
+
+    test("@external fields of @interfaceObject are not resolvable locally when satisfying @requires", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: [
+                  "@key"
+                  "@shareable"
+                  "@interfaceObject"
+                  "@external"
+                  "@requires"
+                ]
+              )
+
+            type Query {
+              items: [Item]
+            }
+
+            interface Item {
+              id: ID!
+              weight: Int
+            }
+
+            type Book implements Item {
+              id: ID! @shareable
+              weight: Int
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: [
+                  "@key"
+                  "@shareable"
+                  "@interfaceObject"
+                  "@external"
+                  "@requires"
+                ]
+              )
+
+            type Item @interfaceObject @key(fields: "id") @shareable {
+              id: ID!
+              weight: Int @external
+              shipping: Int @requires(fields: "weight")
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            'cannot satisfy @require conditions on field "Item.shipping"',
+          ),
+          extensions: expect.objectContaining({
+            code: "SATISFIABILITY_ERROR",
+          }),
+        }),
+      );
+    });
   });
 });
