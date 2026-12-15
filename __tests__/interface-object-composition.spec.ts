@@ -1292,5 +1292,125 @@ testImplementations((api) => {
         }),
       );
     });
+
+    test("non-shareable implementation field resolved by @interfaceObject key field fails with INVALID_FIELD_SHARING", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Query {
+              cart: Cart
+            }
+
+            type Cart {
+              items: [Item]
+            }
+
+            interface Item {
+              skuId: ID!
+            }
+
+            type DigitalItem implements Item {
+              skuId: ID!
+              download: Boolean
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Item @interfaceObject @key(fields: "skuId") {
+              skuId: ID!
+              product: String
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            'Non-shareable field "DigitalItem.skuId" is resolved from multiple subgraphs: it is resolved from subgraphs "a" and "b" (through @interfaceObject field "Item.skuId") and defined as non-shareable in subgraph "a"',
+          ),
+          extensions: expect.objectContaining({
+            code: "INVALID_FIELD_SHARING",
+          }),
+        }),
+      );
+    });
+
+    test("non-shareable implementation field resolved by @interfaceObject via @provides fails with INVALID_FIELD_SHARING", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Query {
+              items: [Item]
+            }
+
+            interface Item @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+
+            type DigitalItem implements Item @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject", "@provides", "@external"]
+              )
+
+            type Item @interfaceObject @key(fields: "id") {
+              id: ID!
+              name: String @external
+              price: Int
+            }
+
+            type Query {
+              featuredItem: Item @provides(fields: "name")
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            'Non-shareable field "DigitalItem.name" is resolved from multiple subgraphs: it is resolved from subgraphs "a" and "b" (through @interfaceObject field "Item.name") and defined as non-shareable in subgraph "a"',
+          ),
+          extensions: expect.objectContaining({
+            code: "INVALID_FIELD_SHARING",
+          }),
+        }),
+      );
+    });
   });
 });
