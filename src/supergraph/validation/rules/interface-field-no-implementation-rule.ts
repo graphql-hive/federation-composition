@@ -1,4 +1,5 @@
 import { GraphQLError } from "graphql";
+import { andList } from "../../../utils/format.js";
 import { SupergraphVisitorMap } from "../../composition/visitor.js";
 import { SupergraphState } from "../../state.js";
 import { SupergraphValidationContext } from "../validation-context.js";
@@ -108,7 +109,53 @@ export function InterfaceFieldNoImplementationRule(
         }
       }
     },
+    InterfaceType(interfaceTypeState) {
+      // An interface implementing an interface has to define all fields of the implemented interface.
+      // Fields added by @interfaceObject are not added to the implementing interfaces, so they may be missing.
+      for (const interfaceName of interfaceTypeState.interfaces) {
+        const implementedInterfaceState =
+          supergraph.interfaceTypes.get(interfaceName);
+
+        if (!implementedInterfaceState) {
+          // Covered by other rules
+          continue;
+        }
+
+        for (const [
+          fieldName,
+          implementedFieldState,
+        ] of implementedInterfaceState.fields) {
+          if (interfaceTypeState.fields.has(fieldName)) {
+            continue;
+          }
+
+          const declaredIn = Array.from(
+            implementedFieldState.byGraph.keys(),
+          ).map(context.graphIdToName);
+          const implementedIn = Array.from(interfaceTypeState.byGraph)
+            .filter(([_, interfaceStateInGraph]) =>
+              interfaceStateInGraph.interfaces.has(interfaceName),
+            )
+            .map(([graph]) => context.graphIdToName(graph));
+
+          context.reportError(
+            new GraphQLError(
+              `Interface field "${interfaceName}.${fieldName}" is declared in ${printSubgraphNames(declaredIn)} but type "${interfaceTypeState.name}", which implements "${interfaceName}" only in ${printSubgraphNames(implementedIn)} does not have field "${fieldName}".`,
+              {
+                extensions: {
+                  code: "INTERFACE_FIELD_NO_IMPLEM",
+                },
+              },
+            ),
+          );
+        }
+      }
+    },
   };
+}
+
+function printSubgraphNames(names: string[]) {
+  return `${names.length === 1 ? "subgraph" : "subgraphs"} ${andList(names, false, '"')}`;
 }
 
 function getTypeFromSupergraph(state: SupergraphState, name: string) {
