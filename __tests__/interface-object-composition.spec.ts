@@ -1413,5 +1413,59 @@ testImplementations((api) => {
         }),
       );
     });
+
+    test("@override on @interfaceObject field is not supported", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Query {
+              items: [Item]
+            }
+
+            interface Item @key(fields: "id") {
+              id: ID!
+            }
+
+            type Book implements Item @key(fields: "id") {
+              id: ID!
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject", "@override"]
+              )
+
+            type Item @interfaceObject @key(fields: "id") {
+              id: ID!
+              name: String @override(from: "a")
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining(
+            '@override is not yet supported on fields of @interfaceObject types: cannot be used on field "Item.name" on subgraph "b".',
+          ),
+          extensions: expect.objectContaining({
+            code: "OVERRIDE_COLLISION_WITH_ANOTHER_DIRECTIVE",
+          }),
+        }),
+      ]);
+    });
   });
 });
