@@ -1387,14 +1387,15 @@ testImplementations((api) => {
                 import: ["@key", "@interfaceObject", "@provides", "@external"]
               )
 
+            # Query is intentionally defined before Item
+            type Query {
+              featuredItem: Item @provides(fields: "name")
+            }
+
             type Item @interfaceObject @key(fields: "id") {
               id: ID!
               name: String @external
               price: Int
-            }
-
-            type Query {
-              featuredItem: Item @provides(fields: "name")
             }
           `),
         },

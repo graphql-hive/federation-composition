@@ -100,10 +100,7 @@ export function InvalidFieldSharingRule(
             fieldState.name,
           );
 
-          if (
-            !interfaceObjectFieldState ||
-            interfaceObjectFieldState.usedAsKey
-          ) {
+          if (!interfaceObjectFieldState) {
             continue;
           }
 
@@ -117,10 +114,12 @@ export function InvalidFieldSharingRule(
 
             const fieldIsShareable = field.shareable;
             const fieldIsExternal = field.external;
+            const fieldIsProvided = field.provided;
             const fieldHasOverride = field.override;
             const fieldIsUsedAsKey = field.usedAsKey;
 
-            if (fieldIsExternal) {
+            // An @external field is resolved by the @interfaceObject's subgraph only when it is provided (@provides)
+            if (fieldIsExternal && !fieldIsProvided) {
               continue;
             }
 
@@ -135,7 +134,9 @@ export function InvalidFieldSharingRule(
 
             interfaceObjectFieldIn.push([graphId, interfaceName]);
 
-            if (fieldIsShareable || fieldIsUsedAsKey) {
+            // Key fields and provided fields are shareable by definition in the @interfaceObject's subgraph,
+            // but the implementation's field still has to be shareable in the other subgraphs.
+            if (fieldIsShareable || fieldIsUsedAsKey || fieldIsExternal) {
               resolvableIn.push(graphId);
               continue;
             }

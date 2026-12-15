@@ -475,18 +475,22 @@ export function createSubgraphStateBuilder(
     return typeName;
   }
 
+  // Types annotated with @interfaceObject are known upfront,
+  // so that references to them visited before their definition (e.g. in @provides)
+  // do not register them as object types.
+  const interfaceObjectTypeNames = new Set(
+    typeDefs.definitions
+      .filter(
+        (def): def is ObjectTypeDefinitionNode | ObjectTypeExtensionNode =>
+          (def.kind === Kind.OBJECT_TYPE_DEFINITION ||
+            def.kind === Kind.OBJECT_TYPE_EXTENSION) &&
+          hasInterfaceObjectDirective(def) === true,
+      )
+      .map((def) => def.name.value),
+  );
+
   function isInterfaceObject(typeName: string) {
-    const found = state.types.get(typeName);
-
-    if (!found) {
-      return false;
-    }
-
-    if (found.kind !== TypeKind.INTERFACE) {
-      return false;
-    }
-
-    return found.isInterfaceObject;
+    return interfaceObjectTypeNames.has(typeName);
   }
 
   return {
@@ -1748,7 +1752,7 @@ function objectTypeFactory(
       },
       markAsProvided(typeName: string, fieldName: string) {
         if (isInterfaceObject(typeName)) {
-          return;
+          return interfaceTypeBuilder.field.markAsProvided(typeName, fieldName);
         }
 
         getOrCreateObjectField(
@@ -2142,6 +2146,9 @@ function interfaceTypeFactory(state: SubgraphState) {
       },
       setShareable(typeName: string, fieldName: string) {
         getOrCreateInterfaceField(state, typeName, fieldName).shareable = true;
+      },
+      markAsProvided(typeName: string, fieldName: string) {
+        getOrCreateInterfaceField(state, typeName, fieldName).provided = true;
       },
       setTag(typeName: string, fieldName: string, tag: string) {
         getOrCreateInterfaceField(state, typeName, fieldName).tags.add(tag);
