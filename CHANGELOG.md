@@ -1,5 +1,17 @@
 # @theguild/federation-composition
 
+## 0.29.2
+
+### Patch Changes
+
+- [#357](https://github.com/graphql-hive/federation-composition/pull/357) [`0b22ce8`](https://github.com/graphql-hive/federation-composition/commit/0b22ce8a8b2acd9934e0959eac446e094a629e85) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `INVALID_FIELD_SHARING` when a non-shareable field of an interface implementation is also resolved by an `@interfaceObject` type in another subgraph, either as one of its `@key` fields or through `@provides`. Previously these subgraphs composed, unlike with Apollo composition.
+
+  Fix a crash (`Expected Item to be an interface type`) when a field with `@provides` that returns an `@interfaceObject` type is defined before that type in the subgraph.
+
+- [#358](https://github.com/graphql-hive/federation-composition/pull/358) [`0b57ec1`](https://github.com/graphql-hive/federation-composition/commit/0b57ec14f4f0151f50c452eaecc90b825e997326) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Reject `@override` on fields of `@interfaceObject` types with `OVERRIDE_COLLISION_WITH_ANOTHER_DIRECTIVE`, as Apollo composition does. Previously these subgraphs composed.
+
+- [#361](https://github.com/graphql-hive/federation-composition/pull/361) [`23ed2ca`](https://github.com/graphql-hive/federation-composition/commit/23ed2ca2cec3abed982e7776d0843430a79c07b9) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Respect `@shareable` on `@interfaceObject` types and their fields. Previously it was ignored, so a field defined by several `@interfaceObject` subgraphs failed with `INVALID_FIELD_SHARING`, even when marked `@shareable` in all of them.
+
 ## 0.29.1
 
 ### Patch Changes
