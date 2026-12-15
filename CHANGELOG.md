@@ -1,5 +1,15 @@
 # @theguild/federation-composition
 
+## 0.29.3
+
+### Patch Changes
+
+- [#360](https://github.com/graphql-hive/federation-composition/pull/360) [`8d6fec1`](https://github.com/graphql-hive/federation-composition/commit/8d6fec11ee5e93eb8155e7d00dbdfb3d114076f9) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE` for every subgraph that has a resolvable `@key` on an interface but does not define all of the interface's implementation types, as Apollo composition does.
+
+  Previously the check was skipped entirely when any subgraph used `@interfaceObject`, and otherwise ran only when some subgraph with the interface `@key` defined no implementation types at all. In that case it also reported subgraphs that were not missing any implementation types, or whose only interface `@key` is `resolvable: false`.
+
+- [#362](https://github.com/graphql-hive/federation-composition/pull/362) [`b076163`](https://github.com/graphql-hive/federation-composition/commit/b07616391be32dea355fb79c1c73aa78863af4ab) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `INTERFACE_FIELD_NO_IMPLEM` when an interface implements another interface but lacks a field that an `@interfaceObject` added to the implemented interface, as Apollo composition does. Previously composition succeeded and produced an invalid supergraph.
+
 ## 0.29.2
 
 ### Patch Changes
