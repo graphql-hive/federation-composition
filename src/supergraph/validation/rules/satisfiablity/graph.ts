@@ -241,6 +241,90 @@ export class Graph {
     }
   }
 
+  /**
+   * For example, if we have
+   * Subgraph 1:
+   *  type A @interfaceObject @key(fields: "id") {}
+   * Subgraph 2:
+   *  interface A {}
+   *  type B implements A {}
+   * We need to add an edge from B to A (@interfaceObject).
+   *
+   * The general idea here is to allow to move from a type that implements an interface
+   * to an @interfaceObject (or entity interface) of the same interface.
+   * The implementing type does not need to be an entity,
+   * it only needs to be able to resolve the key fields (validated by the move).
+   */
+  private connectImplementationsToInterfaceObjects(
+    typeNode: Node,
+    sameTypeNameNodeIndexes: number[],
+    edgesToAdd: Edge[],
+  ) {
+    if (
+      typeNode.typeState?.kind !== "object" &&
+      typeNode.typeState?.kind !== "interface"
+    ) {
+      return;
+    }
+
+    for (const h of sameTypeNameNodeIndexes) {
+      const head = this.nodesByTypeIndex[h][0];
+
+      for (const interfaceName of typeNode.typeState.interfaces) {
+        const interfaceNodes = this.nodesOf(interfaceName, false);
+
+        if (interfaceNodes.length === 0) {
+          continue;
+        }
+
+        const interfaceTypeNode = interfaceNodes[0];
+
+        if (
+          !interfaceTypeNode.typeState ||
+          interfaceTypeNode.typeState?.kind !== "interface"
+        ) {
+          continue;
+        }
+
+        if (!interfaceTypeNode.typeState.hasInterfaceObject) {
+          continue;
+        }
+
+        for (const interfaceNode of interfaceNodes) {
+          if (interfaceNode.typeState?.kind !== "interface") {
+            throw new Error(
+              `Expected interfaceNode ${interfaceNode.toString()} to be an interface`,
+            );
+          }
+
+          const keys = interfaceNode.typeState.byGraph.get(
+            interfaceNode.graphId,
+          )?.keys;
+
+          if (!keys || keys.length === 0) {
+            continue;
+          }
+
+          for (const key of keys) {
+            if (!key.resolvable) {
+              continue;
+            }
+
+            edgesToAdd.push(
+              new Edge(
+                head,
+                new AbstractMove(
+                  this.selectionResolver.resolve(interfaceName, key.fields),
+                ),
+                interfaceNode,
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
   private connectEntities(
     nodeIndex: number,
     sameTypeNameNodeIndexes: number[],
@@ -567,72 +651,24 @@ export class Graph {
       ) {
         this.connectEntities(i, otherNodesIndexes, edgesToAdd);
 
-        for (const h of otherNodesIndexes) {
-          const head = this.nodesByTypeIndex[h][0];
-
-          // For example, if we have
-          // Subgraph 1:
-          //  type A @interfaceObject @key(fields: "id") {}
-          // Subgraph 2:
-          //  interface A @key(fields: "id") {}
-          //  type B implements A @key(fields: "id") {}
-          // We need to add an edge from A to B
-          //
-          // The general idea here is to allow to move from a type that implements an interface to another type that implements the same interface
-
-          for (const interfaceName of typeNode.typeState.interfaces) {
-            const interfaceNodes = this.nodesOf(interfaceName, false);
-
-            if (interfaceNodes.length === 0) {
-              continue;
-            }
-
-            const interfaceTypeNode = interfaceNodes[0];
-
-            if (
-              !interfaceTypeNode.typeState ||
-              interfaceTypeNode.typeState?.kind !== "interface"
-            ) {
-              continue;
-            }
-
-            if (!interfaceTypeNode.typeState.hasInterfaceObject) {
-              continue;
-            }
-
-            for (const interfaceNode of interfaceNodes) {
-              if (interfaceNode.typeState?.kind !== "interface") {
-                throw new Error(
-                  `Expected interfaceNode ${interfaceNode.toString()} to be an interface`,
-                );
-              }
-
-              const keys = interfaceNode.typeState.byGraph.get(
-                interfaceNode.graphId,
-              )?.keys;
-
-              if (!keys || keys.length === 0) {
-                continue;
-              }
-
-              for (const key of keys) {
-                if (!key.resolvable) {
-                  continue;
-                }
-
-                edgesToAdd.push(
-                  new Edge(
-                    head,
-                    new AbstractMove(
-                      this.selectionResolver.resolve(interfaceName, key.fields),
-                    ),
-                    interfaceNode,
-                  ),
-                );
-              }
-            }
-          }
-        }
+        this.connectImplementationsToInterfaceObjects(
+          typeNode,
+          otherNodesIndexes,
+          edgesToAdd,
+        );
+      } else if (typeNode.typeState.kind === "object") {
+        // Non-entity object types can still jump to an @interfaceObject
+        // (as long as they can resolve its key fields), e.g.
+        // Subgraph 1:
+        //  interface A { id: ID! }
+        //  type B implements A { id: ID! }
+        // Subgraph 2:
+        //  type A @interfaceObject @key(fields: "id") { id: ID! other: String }
+        this.connectImplementationsToInterfaceObjects(
+          typeNode,
+          otherNodesIndexes,
+          edgesToAdd,
+        );
       } else if (
         typeNode.typeState.kind === "union" ||
         typeNode.typeState.kind === "interface"

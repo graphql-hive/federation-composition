@@ -379,12 +379,7 @@ testImplementations((api) => {
             extend schema
               @link(
                 url: "https://specs.apollo.dev/federation/v2.3"
-                import: [
-                  "@key"
-                  "@interfaceObject"
-                  "@provides"
-                  "@external"
-                ]
+                import: ["@key", "@interfaceObject", "@provides", "@external"]
               )
 
             type Node @key(fields: "id") @interfaceObject {
@@ -1038,6 +1033,195 @@ testImplementations((api) => {
 
       // console.log(api.library, result.errors);
       expect(result.errors).toBe(undefined);
+    });
+
+    test("non-entity implementations can reach @interfaceObject fields through its key", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Query {
+              cart: Cart
+            }
+
+            type Cart {
+              items: [Item]
+            }
+
+            interface Item {
+              skuId: ID!
+            }
+
+            type DigitalItem implements Item {
+              skuId: ID! @shareable
+              download: Boolean
+            }
+
+            type PhysicalItem implements Item {
+              skuId: ID! @shareable
+              shipping: Boolean
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Item @interfaceObject @key(fields: "skuId") @shareable {
+              skuId: ID!
+              product: Product
+            }
+
+            type Product {
+              id: ID!
+              name: String
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionSuccess(result);
+    });
+
+    test("non-entity implementations cannot reach @interfaceObject fields when the key fields are not resolvable", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Query {
+              cart: Cart
+            }
+
+            type Cart {
+              items: [Item]
+            }
+
+            interface Item {
+              skuId: ID!
+            }
+
+            type DigitalItem implements Item {
+              skuId: ID! @shareable
+              download: Boolean
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Item @interfaceObject @key(fields: "upc") @shareable {
+              upc: ID!
+              product: Product
+            }
+
+            type Product {
+              id: ID!
+              name: String
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          extensions: expect.objectContaining({
+            code: "SATISFIABILITY_ERROR",
+          }),
+        }),
+      );
+    });
+
+    test("non-entity implementations with recursive types and many @interfaceObject subgraphs", () => {
+      const interfaceObjectSubgraphs = Array.from({ length: 20 }, (_, i) => ({
+        name: `s${i}`,
+        typeDefs: parse(/* GraphQL */ `
+          extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+          type Item @interfaceObject @key(fields: "skuId") {
+            skuId: ID!
+            f${i}: Meta${i}
+          }
+
+          type Meta${i} {
+            child: Meta${i}
+            name: String
+          }
+        `),
+      }));
+
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@shareable", "@interfaceObject"]
+              )
+
+            type Query {
+              items: [Item]
+              cart: Cart
+            }
+
+            type Cart {
+              items: [Item]
+              cart: Cart
+            }
+
+            interface Item {
+              skuId: ID!
+              next: Item
+              cart: Cart
+            }
+
+            type DigitalItem implements Item {
+              skuId: ID! @shareable
+              next: Item
+              cart: Cart
+              self: DigitalItem
+            }
+
+            type PhysicalItem implements Item {
+              skuId: ID! @shareable
+              next: Item
+              cart: Cart
+              other: DigitalItem
+            }
+          `),
+        },
+        ...interfaceObjectSubgraphs,
+      ]);
+
+      assertCompositionSuccess(result);
     });
   });
 });
