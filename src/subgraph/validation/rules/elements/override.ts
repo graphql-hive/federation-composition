@@ -44,6 +44,28 @@ export function OverrideRules(context: SubgraphValidationContext): ASTVisitor {
         return;
       }
 
+      if (
+        (typeDef.kind === Kind.OBJECT_TYPE_DEFINITION ||
+          typeDef.kind === Kind.OBJECT_TYPE_EXTENSION) &&
+        typeDef.directives?.some((directive) =>
+          context.isAvailableFederationDirective("interfaceObject", directive),
+        )
+      ) {
+        context.reportError(
+          new GraphQLError(
+            `@override is not yet supported on fields of @interfaceObject types: cannot be used on field "${typeDef.name.value}.${
+              fieldDef.name.value
+            }" on subgraph "${context.getSubgraphName()}".`,
+            {
+              nodes: node,
+              extensions: { code: "OVERRIDE_COLLISION_WITH_ANOTHER_DIRECTIVE" },
+            },
+          ),
+        );
+        // We stop here and don't record the override, as Apollo Composition ignores it
+        return;
+      }
+
       const labelArg = node.arguments?.find(
         (arg) => arg.name.value === "label",
       );
