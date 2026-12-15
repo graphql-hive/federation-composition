@@ -167,6 +167,7 @@ export function interfaceTypeBuilder(): TypeBuilder<
           requires: field.requires,
           version: graph.version,
           external: field.external,
+          provided: field.provided,
           shareable: field.shareable,
           authenticated: field.authenticated,
           policies: field.policies,
@@ -503,6 +504,7 @@ type FieldStateInGraph = {
   shareable: boolean;
   usedAsKey: boolean;
   external: boolean;
+  provided: boolean;
   requires: string | null;
   version: FederationVersion;
   authenticated: boolean;
