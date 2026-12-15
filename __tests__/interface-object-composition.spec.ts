@@ -1665,5 +1665,64 @@ testImplementations((api) => {
 
       assertCompositionSuccess(result);
     });
+
+    test("@interfaceObject field must be implemented by interfaces implementing the interface", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Query {
+              nodes: [Node]
+            }
+
+            interface Node @key(fields: "id") {
+              id: ID!
+            }
+
+            interface Item implements Node {
+              id: ID!
+            }
+
+            type Book implements Node & Item @key(fields: "id") {
+              id: ID!
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Node @interfaceObject @key(fields: "id") {
+              id: ID!
+              createdAt: String
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toEqual([
+        expect.objectContaining({
+          // Apollo prints an empty list of subgraphs after "is declared in", so we only match the rest of the message
+          message: expect.stringContaining(
+            'but type "Item", which implements "Node" only in subgraph "a" does not have field "createdAt".',
+          ),
+          extensions: expect.objectContaining({
+            code: "INTERFACE_FIELD_NO_IMPLEM",
+          }),
+        }),
+      ]);
+    });
   });
 });
