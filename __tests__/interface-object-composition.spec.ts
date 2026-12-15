@@ -1468,6 +1468,86 @@ testImplementations((api) => {
       ]);
     });
 
+    test("interface @key in subgraphs missing implementation types fails even when @interfaceObject is used", () => {
+      const result = api.composeServices([
+        {
+          name: "a",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Query {
+              items: [Item]
+            }
+
+            interface Item @key(fields: "id") {
+              id: ID!
+            }
+
+            type Book implements Item @key(fields: "id") {
+              id: ID!
+            }
+          `),
+        },
+        {
+          name: "c",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            interface Item @key(fields: "id") {
+              id: ID!
+            }
+
+            type Movie implements Item @key(fields: "id") {
+              id: ID!
+            }
+          `),
+        },
+        {
+          name: "b",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3"
+                import: ["@key", "@interfaceObject"]
+              )
+
+            type Item @interfaceObject @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+      expect(result.errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining(
+            `[a] Interface type "Item" has a resolvable key (@key(fields: "id")) in subgraph "a" but that subgraph is missing some of the supergraph implementation types of "Item". Subgraph "a" should define type "Movie" (and have it implement "Item").`,
+          ),
+          extensions: expect.objectContaining({
+            code: "INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE",
+          }),
+        }),
+        expect.objectContaining({
+          message: expect.stringContaining(
+            `[c] Interface type "Item" has a resolvable key (@key(fields: "id")) in subgraph "c" but that subgraph is missing some of the supergraph implementation types of "Item". Subgraph "c" should define type "Book" (and have it implement "Item").`,
+          ),
+          extensions: expect.objectContaining({
+            code: "INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE",
+          }),
+        }),
+      ]);
+    });
+
     test("@shareable field shared by multiple @interfaceObject subgraphs", () => {
       const result = api.composeServices([
         {

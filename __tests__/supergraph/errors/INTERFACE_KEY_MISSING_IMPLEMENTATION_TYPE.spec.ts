@@ -290,4 +290,81 @@ testVersions((api, version) => {
       ]),
     );
   });
+  test("INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE: only subgraphs with a resolvable key that miss implementation types are reported", () => {
+    const result = api.composeServices([
+      {
+        name: "a",
+        typeDefs: graphql`
+          extend schema
+            @link(
+              url: "https://specs.apollo.dev/federation/v2.3"
+              import: ["@key"]
+            )
+
+          type Query {
+            items: [Item]
+          }
+
+          interface Item @key(fields: "id") {
+            id: ID!
+          }
+
+          type Book implements Item @key(fields: "id") {
+            id: ID!
+          }
+
+          type Movie implements Item @key(fields: "id") {
+            id: ID!
+          }
+        `,
+      },
+      {
+        name: "b",
+        typeDefs: graphql`
+          extend schema
+            @link(
+              url: "https://specs.apollo.dev/federation/v2.3"
+              import: ["@key"]
+            )
+
+          interface Item @key(fields: "id") {
+            id: ID!
+          }
+
+          type Book implements Item @key(fields: "id") {
+            id: ID!
+          }
+        `,
+      },
+      {
+        name: "c",
+        typeDefs: graphql`
+          extend schema
+            @link(
+              url: "https://specs.apollo.dev/federation/v2.3"
+              import: ["@key"]
+            )
+
+          interface Item @key(fields: "id", resolvable: false) {
+            id: ID!
+          }
+
+          type Movie implements Item @key(fields: "id") {
+            id: ID!
+          }
+        `,
+      },
+    ]);
+
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining(
+          `[b] Interface type "Item" has a resolvable key (@key(fields: "id")) in subgraph "b" but that subgraph is missing some of the supergraph implementation types of "Item". Subgraph "b" should define type "Movie" (and have it implement "Item").`,
+        ),
+        extensions: expect.objectContaining({
+          code: "INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE",
+        }),
+      }),
+    ]);
+  });
 });
