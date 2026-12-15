@@ -19,10 +19,10 @@ export function ShareableRules(context: SubgraphValidationContext): ASTVisitor {
         return;
       }
 
+      // For @interfaceObject types, the state builder records @shareable on the interface's fields
       if (
-        (typeDef.kind === Kind.OBJECT_TYPE_DEFINITION ||
-          typeDef.kind === Kind.OBJECT_TYPE_EXTENSION) &&
-        !context.stateBuilder.isInterfaceObject(typeDef.name.value)
+        typeDef.kind === Kind.OBJECT_TYPE_DEFINITION ||
+        typeDef.kind === Kind.OBJECT_TYPE_EXTENSION
       ) {
         if (fieldDef) {
           context.stateBuilder.objectType.field.setShareable(
