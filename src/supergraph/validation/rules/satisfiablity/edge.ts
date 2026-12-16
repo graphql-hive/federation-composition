@@ -1,6 +1,12 @@
 import { SatisfiabilityError } from "./errors.js";
 import { lazy, OverrideLabels, type Lazy } from "./helpers.js";
-import { AbstractMove, EntityMove, FieldMove, Move } from "./moves.js";
+import {
+  AbstractMove,
+  EntityMove,
+  FieldMove,
+  Move,
+  RootTypeMove,
+} from "./moves.js";
 import { Node } from "./node.js";
 
 export type EdgeResolvabilityResult =
@@ -33,6 +39,10 @@ export function assertAbstractEdge(
   if (!isAbstractEdge(edge)) {
     throw new Error(`Expected edge to be Edge<AbstractMove>, but got ${edge}`);
   }
+}
+
+export function isRootTypeEdge(edge: Edge): edge is Edge<RootTypeMove> {
+  return edge.move instanceof RootTypeMove;
 }
 
 export function isFieldEdge(edge: Edge): edge is Edge<FieldMove> {

@@ -1,5 +1,11 @@
 import type { Logger } from "../../../../utils/logger.js";
-import { Edge, isAbstractEdge, isEntityEdge, isFieldEdge } from "./edge.js";
+import {
+  Edge,
+  isAbstractEdge,
+  isEntityEdge,
+  isFieldEdge,
+  isRootTypeEdge,
+} from "./edge.js";
 import { LazyErrors, SatisfiabilityError } from "./errors.js";
 import type { Graph } from "./graph.js";
 import { lazy, OverrideLabels, type Lazy } from "./helpers.js";
@@ -250,7 +256,7 @@ export class PathFinder {
     resolvedGraphs: string[],
     edge: Edge,
   ) {
-    if (!isEntityEdge(edge) && !isAbstractEdge(edge)) {
+    if (!isEntityEdge(edge) && !isAbstractEdge(edge) && !isRootTypeEdge(edge)) {
       this.logger.groupEnd(() => "Ignored");
       return;
     }
@@ -286,6 +292,7 @@ export class PathFinder {
     // Allows us to ignore an edge with the same key fields.
     // That's because in some other path, we will or already have checked the other edge.
     if (
+      !isRootTypeEdge(edge) &&
       !!edge.move.keyFields &&
       visitedFields.some((f) => f.equals(edge.move.keyFields!))
     ) {
