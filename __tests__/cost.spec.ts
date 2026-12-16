@@ -1863,4 +1863,130 @@ testVersions((api, version) => {
       },
     );
   });
+
+  // Nested slicing arguments (e.g. "input.pagination.first") are not supported,
+  // as Apollo Composition does not support them either.
+  describe("@listSize nested slicingArguments", () => {
+    function nestedSlicingArgumentError(coordinate: string, path: string) {
+      return expect.objectContaining({
+        message:
+          api.library === "apollo"
+            ? `[foo] Slicing argument "${path}" is not an argument of "${coordinate}"`
+            : `[foo] "${coordinate}" references "${path}" argument in @listSize(slicingArguments:) that does not exist.`,
+        extensions: expect.objectContaining({
+          code: "LIST_SIZE_INVALID_SLICING_ARGUMENT",
+        }),
+      });
+    }
+
+    test("slicingArguments pointing to a nested input field is rejected", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Book {
+              title: String
+            }
+
+            input PaginationInput {
+              first: Int
+            }
+
+            input SearchInput {
+              pagination: PaginationInput!
+            }
+
+            type Query {
+              search(input: SearchInput!): [Book]
+                @listSize(slicingArguments: ["input.pagination.first"], requireOneSlicingArgument: true)
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toContainEqual(
+        nestedSlicingArgumentError("Query.search", "input.pagination.first"),
+      );
+    });
+
+    test("only the nested path is reported when mixed with top-level slicingArguments", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Book {
+              title: String
+            }
+
+            type BookConnection {
+              edges: [Book]
+            }
+
+            input SearchInput {
+              first: Int
+            }
+
+            type Query {
+              search(limit: Int, input: SearchInput): BookConnection
+                @listSize(slicingArguments: ["limit", "input.first"], sizedFields: ["edges"])
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors).toContainEqual(
+        nestedSlicingArgumentError("Query.search", "input.first"),
+      );
+    });
+
+    test("nested slicingArguments on an interface field is rejected", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Book {
+              title: String
+            }
+
+            input PaginationInput {
+              first: Int
+            }
+
+            interface Library {
+              books(pagination: PaginationInput): [Book]
+                @listSize(slicingArguments: ["pagination.first"])
+            }
+
+            type CityLibrary implements Library {
+              books(pagination: PaginationInput): [Book]
+            }
+
+            type Query {
+              library: Library
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toContainEqual(
+        nestedSlicingArgumentError("Library.books", "pagination.first"),
+      );
+    });
+  });
 });
