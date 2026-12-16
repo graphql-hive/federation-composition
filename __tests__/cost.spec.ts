@@ -1989,4 +1989,148 @@ testVersions((api, version) => {
       );
     });
   });
+
+  // Nested selection sets in sizedFields (e.g. "results { page }") are not supported,
+  // as Apollo Composition does not support them either.
+  // https://github.com/graphql-hive/federation-composition/issues/305
+  describe("@listSize nested sizedFields", () => {
+    function nestedSizedFieldError(
+      coordinate: string,
+      typeName: string,
+      sizedField: string,
+    ) {
+      return expect.objectContaining({
+        message:
+          api.library === "apollo"
+            ? `[foo] Sized field "${sizedField}" is not a field on type "${typeName}"`
+            : `[foo] "${coordinate}" references "${sizedField}" field in @listSize(sizedFields:) argument that does not exist.`,
+        extensions: expect.objectContaining({
+          code: "LIST_SIZE_INVALID_SIZED_FIELD",
+        }),
+      });
+    }
+
+    test("sizedFields with a nested selection set is rejected", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Item {
+              id: ID
+            }
+
+            type Results {
+              page: [Item]
+            }
+
+            type DeepContainer {
+              results: Results
+            }
+
+            type Query {
+              deepContainer(first: Int): DeepContainer
+                @listSize(
+                  slicingArguments: ["first"]
+                  sizedFields: ["results { page }"]
+                  requireOneSlicingArgument: false
+                )
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toContainEqual(
+        nestedSizedFieldError(
+          "Query.deepContainer",
+          "DeepContainer",
+          "results { page }",
+        ),
+      );
+    });
+
+    test("sizedFields with a dot-separated path is rejected", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Item {
+              id: ID
+            }
+
+            type Results {
+              page: [Item]
+            }
+
+            type DeepContainer {
+              results: Results
+            }
+
+            type Query {
+              deepContainer(first: Int): DeepContainer
+                @listSize(slicingArguments: ["first"], sizedFields: ["results.page"])
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toContainEqual(
+        nestedSizedFieldError(
+          "Query.deepContainer",
+          "DeepContainer",
+          "results.page",
+        ),
+      );
+    });
+
+    test("only the nested selection set is reported when mixed with top-level sizedFields", () => {
+      const result = composeServices([
+        {
+          name: "foo",
+          typeDefs: parse(/* GraphQL */ `
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/${version}", import: ["@listSize"])
+
+            type Item {
+              id: ID
+            }
+
+            type Results {
+              page: [Item]
+            }
+
+            type DeepContainer {
+              edges: [Item]
+              results: Results
+            }
+
+            type Query {
+              deepContainer(first: Int): DeepContainer
+                @listSize(slicingArguments: ["first"], sizedFields: ["edges", "results { page }"])
+            }
+          `),
+        },
+      ]);
+
+      assertCompositionFailure(result);
+
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors).toContainEqual(
+        nestedSizedFieldError(
+          "Query.deepContainer",
+          "DeepContainer",
+          "results { page }",
+        ),
+      );
+    });
+  });
 });
