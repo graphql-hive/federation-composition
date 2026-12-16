@@ -91,3 +91,16 @@ export class EntityMove implements Move {
     return this._toString.get();
   }
 }
+
+/**
+ * A move between root types of the same kind (e.g. Query -> Query) in different subgraphs.
+ * Every subgraph exposes its root types as entry points, so no @key is needed.
+ */
+export class RootTypeMove implements Move {
+  // Makes the class nominal, so type guards don't treat other moves as RootTypeMove.
+  private readonly kind = "root-type";
+
+  toString() {
+    return "🌱";
+  }
+}

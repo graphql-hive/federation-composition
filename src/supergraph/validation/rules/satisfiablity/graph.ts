@@ -24,9 +24,17 @@ import {
   isFieldEdge,
 } from "./edge.js";
 import { scoreKeyFields } from "./helpers.js";
-import { AbstractMove, EntityMove, FieldMove, Move } from "./moves.js";
+import {
+  AbstractMove,
+  EntityMove,
+  FieldMove,
+  Move,
+  RootTypeMove,
+} from "./moves.js";
 import { Node } from "./node.js";
 import type { SelectionNode, SelectionResolver } from "./selection.js";
+
+const ROOT_TYPE_NAMES = ["Query", "Mutation", "Subscription"];
 
 export class Graph {
   private _warnedAboutIncorrectEdge = false;
@@ -120,7 +128,7 @@ export class Graph {
   }
 
   addFromRoots() {
-    for (const typeName of ["Query", "Mutation", "Subscription"]) {
+    for (const typeName of ROOT_TYPE_NAMES) {
       const typeState = this.supergraphState.objectTypes.get(typeName);
 
       if (
@@ -207,6 +215,39 @@ export class Graph {
     for (const edges of graph.edgesByHeadTypeIndex) {
       for (const edge of edges) {
         this.addEdge(edge);
+      }
+    }
+  }
+
+  /**
+   * Root types are entry points of every subgraph,
+   * so a root type can always move to the root type of the same kind in other subgraphs,
+   * even without a @key. For example:
+   * Subgraph 1:
+   *  type Query { user: User }
+   * Subgraph 2:
+   *  type Mutation { doSomething: Payload }
+   *  type Payload { query: Query }
+   * Resolving `mutation { doSomething { query { user } } }` requires moving from Query/2 to Query/1.
+   */
+  private connectRootTypes(
+    nodeIndex: number,
+    sameTypeNameNodeIndexes: number[],
+    edgesToAdd: Edge[],
+  ) {
+    for (const headNode of this.nodesByTypeIndex[nodeIndex]) {
+      for (const otherNodeIndex of sameTypeNameNodeIndexes) {
+        if (nodeIndex === otherNodeIndex) {
+          continue;
+        }
+
+        const tailNode = this.nodesByTypeIndex[otherNodeIndex][0];
+
+        if (!tailNode || tailNode.graphId === headNode.graphId) {
+          continue;
+        }
+
+        edgesToAdd.push(new Edge(headNode, new RootTypeMove(), tailNode));
       }
     }
   }
@@ -645,6 +686,11 @@ export class Graph {
       }
 
       if (
+        typeNode.typeState.kind === "object" &&
+        ROOT_TYPE_NAMES.includes(typeNode.typeName)
+      ) {
+        this.connectRootTypes(i, otherNodesIndexes, edgesToAdd);
+      } else if (
         (typeNode.typeState?.kind === "object" ||
           typeNode.typeState?.kind === "interface") &&
         typeNode.typeState?.isEntity

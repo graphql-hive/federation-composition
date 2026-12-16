@@ -4,6 +4,7 @@ import {
   isAbstractEdge,
   isEntityEdge,
   isFieldEdge,
+  isRootTypeEdge,
   type EdgeResolvabilityResult,
 } from "./edge.js";
 import { LazyErrors, SatisfiabilityError } from "./errors.js";
@@ -575,8 +576,14 @@ export class MoveValidator {
       return edge.setResolvable(true, visitedGraphs, labelValues);
     }
 
+    if (isRootTypeEdge(edge)) {
+      // Root types are entry points of every subgraph, no @key is needed.
+      this.logger.groupEnd(() => "Can move to " + edge);
+      return edge.setResolvable(true, visitedGraphs, labelValues);
+    }
+
     if (!isEntityEdge(edge) && !isAbstractEdge(edge)) {
-      throw new Error("Expected edge to be entity or abstract");
+      throw new Error("Expected edge to be entity, abstract or root type");
     }
 
     if (!edge.move.keyFields) {
