@@ -19,6 +19,7 @@ import { InputFieldDefaultMismatchRule } from "./rules/input-field-default-misma
 import { InputObjectValuesRule } from "./rules/input-object-values-rule.js";
 import { InterfaceFieldNoImplementationRule } from "./rules/interface-field-no-implementation-rule.js";
 import { InterfaceKeyMissingImplementationTypeRule } from "./rules/interface-key-missing-implementation-type.js";
+import { ComposedDirectiveDefinitionRule } from "./rules/composed-directive-definition-rule.js";
 import { InterfaceObjectUsageErrorRule } from "./rules/interface-object-usage-error.js";
 import { InterfaceSubtypeRule } from "./rules/interface-subtype-rule.js";
 import { InvalidFieldSharingRule } from "./rules/invalid-field-sharing-rule.js";
@@ -89,6 +90,7 @@ export function validateSupergraph(
     OnlyInaccessibleChildrenRule,
     ReferencedInaccessibleRule,
     DirectiveCompositionRule,
+    ComposedDirectiveDefinitionRule,
     InterfaceObjectUsageErrorRule,
     InterfaceKeyMissingImplementationTypeRule,
     ExternalTypeMismatchRule,
