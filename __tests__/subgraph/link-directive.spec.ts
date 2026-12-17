@@ -132,7 +132,7 @@ testVersions((api, version) => {
     );
   });
 
-  test("INVALID_LINK_DIRECTIVE_USAGE: Duplicate inclusion of feature", () => {
+  test("INVALID_LINK_DIRECTIVE_USAGE: feature linked twice", () => {
     expect(
       api.composeServices([
         {
@@ -185,7 +185,7 @@ testVersions((api, version) => {
         errors: expect.arrayContaining([
           expect.objectContaining({
             message: expect.stringContaining(
-              `[billing] Duplicate inclusion of feature https://specs.apollo.dev/federation`,
+              `[billing] Cannot link feature "https://specs.apollo.dev/federation" since it has already been linked in the schema.`,
             ),
             extensions: expect.objectContaining({
               code: "INVALID_LINK_DIRECTIVE_USAGE",

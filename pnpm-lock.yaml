@@ -25,11 +25,11 @@ importers:
         version: 4.7.0
     devDependencies:
       '@apollo/composition':
-        specifier: 2.13.2
-        version: 2.13.2(graphql@17.0.2)
+        specifier: 2.14.5
+        version: 2.14.5(graphql@17.0.2)
       '@apollo/federation-internals':
-        specifier: 2.13.2
-        version: 2.13.2(graphql@17.0.2)
+        specifier: 2.14.5
+        version: 2.14.5(graphql@17.0.2)
       '@changesets/changelog-github':
         specifier: 0.6.0
         version: 0.6.0
@@ -79,23 +79,23 @@ importers:
 
 packages:
 
-  '@apollo/composition@2.13.2':
-    resolution: {integrity: sha512-E44BbSKuKkDdsNBtQzSU12D9FdggiOZzNR1TghqPjSPEyB1fl9Io1m2gMP0nkwrJUaftsBSP6ZSFF3SgYJfTVg==}
+  '@apollo/composition@2.14.5':
+    resolution: {integrity: sha512-ee0AXAEDPIwdTwlDvaKjtUld3qBPWtK5b+3RzxczfkIpCggePkdXM0WeTygK9avQ+YmAYaWgs3/2d4Apxm+k0g==}
     engines: {node: '>=18'}
     peerDependencies:
-      graphql: ^16.5.0
+      graphql: ^16.5.0 || ^17.0.0
 
-  '@apollo/federation-internals@2.13.2':
-    resolution: {integrity: sha512-m9waen8iZhrzn23qkemlytqBCPoKU6AMv5k3eFYnu6yzoJ5/ONh6SMGE7CvrWsECcpnOLYOinxD19igEHm6Azw==}
+  '@apollo/federation-internals@2.14.5':
+    resolution: {integrity: sha512-3Hn72beyoagPEnhyWsjc5vFt7y/SMbwgVFQMiBgl9UiWrNS5/qbGVFpRNJJqaC6hlMvQ/FCOgqujRbrZstdHfg==}
     engines: {node: '>=18'}
     peerDependencies:
-      graphql: ^16.5.0
+      graphql: ^16.5.0 || ^17.0.0
 
-  '@apollo/query-graphs@2.13.2':
-    resolution: {integrity: sha512-iXb7Ut72BxOIKYT1Xbmmt5jONa/kB0iuQyWKhKIJdwIw+p8VSwJvaSFtzjDZ7tYTo/QH9l8yGzAdliJVR+/7cA==}
+  '@apollo/query-graphs@2.14.5':
+    resolution: {integrity: sha512-n0nry06VBJSK40Rkuln4jpaQSrY3H27NiPEHl4WQ/YGFePZt5SgZcHhjuvj5CY56tfp2Bt+K1MYZeeJ3cflVMQ==}
     engines: {node: '>=18'}
     peerDependencies:
-      graphql: ^16.5.0
+      graphql: ^16.5.0 || ^17.0.0
 
   '@babel/runtime@7.29.7':
     resolution: {integrity: sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==}
@@ -1606,13 +1606,13 @@ packages:
 
 snapshots:
 
-  '@apollo/composition@2.13.2(graphql@17.0.2)':
+  '@apollo/composition@2.14.5(graphql@17.0.2)':
     dependencies:
-      '@apollo/federation-internals': 2.13.2(graphql@17.0.2)
-      '@apollo/query-graphs': 2.13.2(graphql@17.0.2)
+      '@apollo/federation-internals': 2.14.5(graphql@17.0.2)
+      '@apollo/query-graphs': 2.14.5(graphql@17.0.2)
       graphql: 17.0.2
 
-  '@apollo/federation-internals@2.13.2(graphql@17.0.2)':
+  '@apollo/federation-internals@2.14.5(graphql@17.0.2)':
     dependencies:
       '@types/uuid': 9.0.8
       chalk: 4.1.2
@@ -1620,9 +1620,9 @@ snapshots:
       js-levenshtein: 1.1.6
       uuid: 9.0.1
 
-  '@apollo/query-graphs@2.13.2(graphql@17.0.2)':
+  '@apollo/query-graphs@2.14.5(graphql@17.0.2)':
     dependencies:
-      '@apollo/federation-internals': 2.13.2(graphql@17.0.2)
+      '@apollo/federation-internals': 2.14.5(graphql@17.0.2)
       deep-equal: 2.2.3
       graphql: 17.0.2
       ts-graphviz: 1.8.2
