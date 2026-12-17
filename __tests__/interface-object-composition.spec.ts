@@ -683,10 +683,73 @@ testImplementations((api) => {
 
           expect(result.errors).toContainEqual(
             expect.objectContaining({
-              message:
-                api.library === "apollo"
-                  ? `Type "MyInterface" is declared with @interfaceObject in all the subgraphs in which is is defined (it is defined in subgraph "b" but should be defined as an interface in at least one subgraph)`
-                  : 'Type "MyInterface" is declared with @interfaceObject in all the subgraphs in which is is defined',
+              message: `Type "MyInterface" is declared with @interfaceObject in all the subgraphs in which it is defined (it is defined in subgraph "b" but should be defined as an interface in at least one subgraph)`,
+              extensions: expect.objectContaining({
+                code: "INTERFACE_OBJECT_USAGE_ERROR",
+              }),
+            }),
+          );
+        });
+
+        test(`interface type is not present on any subgraph, @interfaceObject in several subgraphs. Should fail`, () => {
+          const result = api.composeServices([
+            {
+              name: "c",
+              typeDefs: parse(/* GraphQL */ `
+                extend schema
+                  @link(
+                    url: "https://specs.apollo.dev/federation/v2.3"
+                    import: ["@key", "@interfaceObject"]
+                  )
+
+                type Query {
+                  fromC: MyInterface
+                }
+
+                type MyInterface @key(fields: "id") @interfaceObject {
+                  id: ID!
+                }
+              `),
+            },
+            {
+              name: "a",
+              typeDefs: parse(/* GraphQL */ `
+                extend schema
+                  @link(
+                    url: "https://specs.apollo.dev/federation/v2.3"
+                    import: ["@key", "@interfaceObject"]
+                  )
+
+                type Query {
+                  fromA: MyInterface
+                }
+
+                type MyInterface @key(fields: "id") @interfaceObject {
+                  id: ID!
+                }
+              `),
+            },
+            {
+              name: "b",
+              typeDefs: parse(/* GraphQL */ `
+                extend schema
+                  @link(
+                    url: "https://specs.apollo.dev/federation/v2.3"
+                    import: ["@key", "@interfaceObject"]
+                  )
+
+                type MyInterface @key(fields: "id") @interfaceObject {
+                  id: ID!
+                }
+              `),
+            },
+          ]);
+
+          assertCompositionFailure(result);
+
+          expect(result.errors).toContainEqual(
+            expect.objectContaining({
+              message: `Type "MyInterface" is declared with @interfaceObject in all the subgraphs in which it is defined (it is defined in subgraphs "a", "b" and "c" but should be defined as an interface in at least one subgraph)`,
               extensions: expect.objectContaining({
                 code: "INTERFACE_OBJECT_USAGE_ERROR",
               }),
@@ -1723,6 +1786,515 @@ testImplementations((api) => {
           }),
         }),
       ]);
+    });
+
+    describe("@interfaceObject alongside Federation 1 subgraphs", () => {
+      test("@interfaceObject composes when a Federation 1 subgraph does not define the interface", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                users: [User]
+              }
+
+              type User @key(fields: "id") {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+          {
+            name: "iface",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key"]
+                )
+
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionSuccess(result);
+
+        expect(result.publicSdl).toContainGraphQL(/* GraphQL */ `
+          interface Item {
+            id: ID!
+            name: String
+          }
+        `);
+        expect(result.publicSdl).toContainGraphQL(/* GraphQL */ `
+          type Book implements Item {
+            id: ID!
+            name: String
+          }
+        `);
+        expect(result.publicSdl).toContainGraphQL(/* GraphQL */ `
+          type User {
+            id: ID!
+            name: String
+          }
+        `);
+      });
+
+      test("@interfaceObject composes when a Federation 1 subgraph defines the interface without @key", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                node: Item
+              }
+
+              interface Item {
+                id: ID!
+              }
+
+              type Book implements Item {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "iface",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key"]
+                )
+
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionSuccess(result);
+      });
+
+      test("@interfaceObject composes when a Federation 1 subgraph has @key on a different interface", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                nodes: [Node]
+              }
+
+              interface Node @key(fields: "id") {
+                id: ID!
+              }
+
+              type Thing implements Node @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "iface",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key"]
+                )
+
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionSuccess(result);
+      });
+
+      test("@interfaceObject fails when a Federation 1 subgraph defines @key on the interface with the same name", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionFailure(result);
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            message:
+              'The @interfaceObject directive is used on type "Item" in subgraph "fed2", which requires other subgraphs to resolve its type name via an interface @key. However, @key on an interface in a federation 1 subgraph does not mean it can fulfill the __typename-resolution requirement that @interfaceObject depends on. For subgraph "fed1", either upgrade them to federation 2 subgraphs or remove @key from the type.',
+            extensions: expect.objectContaining({
+              code: "INTERFACE_OBJECT_USAGE_ERROR",
+            }),
+          }),
+        ]);
+      });
+
+      test("@interfaceObject fails when a Federation 1 subgraph defines @key on the interface even if a Federation 2 subgraph does too", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "iface",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key"]
+                )
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionFailure(result);
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            message:
+              'The @interfaceObject directive is used on type "Item" in subgraph "fed2", which requires other subgraphs to resolve its type name via an interface @key. However, @key on an interface in a federation 1 subgraph does not mean it can fulfill the __typename-resolution requirement that @interfaceObject depends on. For subgraph "fed1", either upgrade them to federation 2 subgraphs or remove @key from the type.',
+            extensions: expect.objectContaining({
+              code: "INTERFACE_OBJECT_USAGE_ERROR",
+            }),
+          }),
+        ]);
+      });
+
+      test("@interfaceObject fails once, listing every Federation 1 subgraph with @key on the interface", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1a",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed1b",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                moreItems: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionFailure(result);
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            message:
+              'The @interfaceObject directive is used on type "Item" in subgraph "fed2", which requires other subgraphs to resolve its type name via an interface @key. However, @key on an interface in a federation 1 subgraph does not mean it can fulfill the __typename-resolution requirement that @interfaceObject depends on. For subgraphs "fed1a" and "fed1b", either upgrade them to federation 2 subgraphs or remove @key from the type.',
+            extensions: expect.objectContaining({
+              code: "INTERFACE_OBJECT_USAGE_ERROR",
+            }),
+          }),
+        ]);
+      });
+
+      test("@interfaceObject fails once, listing every subgraph that uses @interfaceObject on the type", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "zeta",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                x: String
+              }
+            `),
+          },
+          {
+            name: "alpha",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                y: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionFailure(result);
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            message:
+              'The @interfaceObject directive is used on type "Item" in subgraphs "alpha" and "zeta", which requires other subgraphs to resolve its type name via an interface @key. However, @key on an interface in a federation 1 subgraph does not mean it can fulfill the __typename-resolution requirement that @interfaceObject depends on. For subgraph "fed1", either upgrade them to federation 2 subgraphs or remove @key from the type.',
+            extensions: expect.objectContaining({
+              code: "INTERFACE_OBJECT_USAGE_ERROR",
+            }),
+          }),
+        ]);
+      });
+
+      test("only the conflicting @interfaceObject type is reported when a subgraph has several @interfaceObject types", () => {
+        const result = api.composeServices([
+          {
+            name: "fed1",
+            typeDefs: parse(/* GraphQL */ `
+              type Query {
+                items: [Item]
+              }
+
+              interface Item @key(fields: "id") {
+                id: ID!
+              }
+
+              type Book implements Item @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "iface",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key"]
+                )
+
+              type Query {
+                nodes: [Node]
+              }
+
+              interface Node @key(fields: "id") {
+                id: ID!
+              }
+
+              type Thing implements Node @key(fields: "id") {
+                id: ID!
+              }
+            `),
+          },
+          {
+            name: "fed2",
+            typeDefs: parse(/* GraphQL */ `
+              extend schema
+                @link(
+                  url: "https://specs.apollo.dev/federation/v2.3"
+                  import: ["@key", "@interfaceObject"]
+                )
+
+              type Item @key(fields: "id") @interfaceObject {
+                id: ID!
+                name: String
+              }
+
+              type Node @key(fields: "id") @interfaceObject {
+                id: ID!
+                label: String
+              }
+            `),
+          },
+        ]);
+
+        assertCompositionFailure(result);
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            message:
+              'The @interfaceObject directive is used on type "Item" in subgraph "fed2", which requires other subgraphs to resolve its type name via an interface @key. However, @key on an interface in a federation 1 subgraph does not mean it can fulfill the __typename-resolution requirement that @interfaceObject depends on. For subgraph "fed1", either upgrade them to federation 2 subgraphs or remove @key from the type.',
+            extensions: expect.objectContaining({
+              code: "INTERFACE_OBJECT_USAGE_ERROR",
+            }),
+          }),
+        ]);
+      });
     });
   });
 });
