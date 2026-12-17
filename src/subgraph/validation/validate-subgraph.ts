@@ -393,11 +393,14 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
         !reportedAsDuplicate.has(link.identity)
       ) {
         errors.push(
-          new GraphQLError(`Duplicate inclusion of feature ${link.identity}`, {
-            extensions: {
-              code: "INVALID_LINK_DIRECTIVE_USAGE",
+          new GraphQLError(
+            `Cannot link feature "${link.identity}" since it has already been linked in the schema.`,
+            {
+              extensions: {
+                code: "INVALID_LINK_DIRECTIVE_USAGE",
+              },
             },
-          }),
+          ),
         );
         reportedAsDuplicate.add(link.identity);
       }
