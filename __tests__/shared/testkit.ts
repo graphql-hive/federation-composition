@@ -171,6 +171,7 @@ export const versions = [
   "v2.11",
   "v2.12",
   "v2.13",
+  "v2.14",
 ] as const;
 
 export const federationVersionToJoinSpecVersion: Record<
@@ -191,6 +192,7 @@ export const federationVersionToJoinSpecVersion: Record<
   "v2.11": "v0.5",
   "v2.12": "v0.5",
   "v2.13": "v0.5",
+  "v2.14": "v0.5",
 };
 
 type TestAPI = (typeof both)[number];
