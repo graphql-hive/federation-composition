@@ -1,5 +1,35 @@
 # @theguild/federation-composition
 
+## 0.30.0
+
+### Minor Changes
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Support `@link(url: "https://specs.apollo.dev/federation/v2.14")`. Federation v2.14 has the same directives as v2.13. Previously a subgraph linking v2.14 failed with `UNKNOWN_FEDERATION_LINK_VERSION`.
+
+### Patch Changes
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Changed error messages:
+  - `INVALID_LINK_DIRECTIVE_USAGE` for a feature linked twice now reads `Cannot link feature "<url>" since it has already been linked in the schema.` instead of `Duplicate inclusion of feature <url>`.
+  - `INTERFACE_OBJECT_USAGE_ERROR` for a type declared with `@interfaceObject` in every subgraph that defines it now fixes the "is is" typo and lists those subgraphs: `... in which it is defined (it is defined in subgraphs "a" and "b" but should be defined as an interface in at least one subgraph)`.
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `DIRECTIVE_COMPOSITION_ERROR` when a directive composed with `@composeDirective` is not defined in any of the subgraphs that compose directives of the latest version of its core feature. Previously composition succeeded.
+
+  Subgraphs on the latest version of a feature do not each need to define every composed directive: one definition among them is enough. For example, one subgraph can link a feature, compose `@foo` and `@bar`, and define both, while another subgraph links the same feature version, composes only `@foo`, and defines only `@foo`.
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `INTERFACE_OBJECT_USAGE_ERROR` when a Federation 2 subgraph uses `@interfaceObject` on a type and a Federation 1 subgraph defines `@key` on an interface with the same name. A `@key` on an interface in a Federation 1 subgraph does not guarantee that the subgraph can resolve the `__typename` of the implementation types, which `@interfaceObject` depends on. Previously composition succeeded.
+
+  `@interfaceObject` on other types can still be used alongside Federation 1 subgraphs.
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Report `INVALID_LINK_DIRECTIVE_USAGE` for name conflicts between linked features and their imports. Previously composition succeeded. Only the first conflict of each subgraph is reported:
+  - Two features with the same name (or renamed with `as:` to the same name), including the `federation` and `link` specs: `Cannot link feature <url> as "<name>" since another feature "<url>" already uses that alias. Please rename the feature to avoid conflicts via "as".`
+  - The same name imported from two features: `Cannot import "<name>" from feature "<url>" since it was previously imported from feature "<url>". Please rename the import to avoid conflicts via "as".`
+  - An import that matches the root directive (`@<name>`) or a namespaced name (`<name>__*`) of another feature: `Cannot import "<name>" from feature "<url>" since it can be confused with a namespaced name from another linked feature "<url>". Please rename the import or feature to avoid conflicts via "as".`
+  - `@tag` or `@inaccessible` imported from the federation spec while `https://specs.apollo.dev/tag` or `https://specs.apollo.dev/inaccessible` is also linked: `Please import "@tag" from the feature "https://specs.apollo.dev/federation" instead of using "https://specs.apollo.dev/tag" to avoid potential unexpected behavior in the future.`
+
+  Rename the feature with `as:` or the import with `import: [{ name: "@x", as: "@y" }]` to resolve a conflict.
+
+- [#370](https://github.com/graphql-hive/federation-composition/pull/370) [`d92860d`](https://github.com/graphql-hive/federation-composition/commit/d92860dadb52b7c01f35bd4148c5e102f597f417) Thanks [@n1ru4l](https://github.com/n1ru4l)! - Only directives merged with `@composeDirective` are checked for matching names and features across subgraphs, and only their features are linked in the supergraph, as Apollo composition does. Previously a directive imported from a custom feature but not composed could fail composition with `DIRECTIVE_COMPOSITION_ERROR` ("Composed directive ... is not linked by the same core feature in every subgraph" or "... has incompatible name across subgraphs"), and its `@link` was added to the supergraph.
+
 ## 0.29.3
 
 ### Patch Changes
