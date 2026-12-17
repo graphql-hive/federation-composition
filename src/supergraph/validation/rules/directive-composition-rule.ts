@@ -40,6 +40,16 @@ export function DirectiveCompositionRule(
         const appliedName = im.alias ?? im.name;
         const originalName = im.name;
 
+        // Only directives merged into the supergraph with @composeDirective have to match across subgraphs.
+        const isComposed =
+          supergraph.subgraphs
+            .get(link.graph)
+            ?.directives.get(appliedName.replace(/^@/, ""))?.composed === true;
+
+        if (!isComposed) {
+          continue;
+        }
+
         // Look for directives, their aliases and graphs.
         const appliedDirectiveToGraph =
           appliedDirectiveToGraphs.get(originalName);

@@ -65,13 +65,13 @@ describe("federation version comparison", () => {
     expect(satisfiesVersionRange("v2.7", ">= v2.7")).toBe(true);
   });
 
-  test("latest federation version is v2.13", () => {
-    expect(getLatestFederationVersion()).toBe("v2.13");
+  test("latest federation version is v2.14", () => {
+    expect(getLatestFederationVersion()).toBe("v2.14");
   });
 });
 
 testImplementations((api) => {
-  test.each(["v2.10", "v2.11", "v2.12", "v2.13"])(
+  test.each(["v2.10", "v2.11", "v2.12", "v2.13", "v2.14"])(
     "composes with %s using join v0.5",
     (version) => {
       const result = api.composeServices([usersSubgraph(version)]);
@@ -142,12 +142,12 @@ testImplementations((api) => {
 });
 
 describe("unsupported features (guild only)", () => {
-  test("versions above v2.13 are rejected", () => {
-    const result = composeServices([usersSubgraph("v2.14")]);
+  test("versions above v2.14 are rejected", () => {
+    const result = composeServices([usersSubgraph("v2.15")]);
     assertCompositionFailure(result);
     expect(errorsOf(result)).toContainEqual({
       message:
-        "[users] Invalid version v2.14 for the federation feature in @link directive on schema",
+        "[users] Invalid version v2.15 for the federation feature in @link directive on schema",
       code: "UNKNOWN_FEDERATION_LINK_VERSION",
     });
   });
@@ -178,7 +178,7 @@ describe("unsupported features (guild only)", () => {
     });
   });
 
-  test.each(["v2.10", "v2.11", "v2.12", "v2.13"])(
+  test.each(["v2.10", "v2.11", "v2.12", "v2.13", "v2.14"])(
     "Apollo Connectors are not supported (%s)",
     (version) => {
       const result = composeServices([

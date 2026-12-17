@@ -375,6 +375,8 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
 
   const errors: GraphQLError[] = [];
   const links: Link[] = [];
+  // Namespace of each link (the `as` argument or the name from the url), in the order of `links`
+  const namespaces: Array<string | null> = [];
   const identities = new Set();
   const reportedAsDuplicate = new Set();
 
@@ -393,11 +395,14 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
         !reportedAsDuplicate.has(link.identity)
       ) {
         errors.push(
-          new GraphQLError(`Duplicate inclusion of feature ${link.identity}`, {
-            extensions: {
-              code: "INVALID_LINK_DIRECTIVE_USAGE",
+          new GraphQLError(
+            `Cannot link feature "${link.identity}" since it has already been linked in the schema.`,
+            {
+              extensions: {
+                code: "INVALID_LINK_DIRECTIVE_USAGE",
+              },
             },
-          }),
+          ),
         );
         reportedAsDuplicate.add(link.identity);
       }
@@ -515,10 +520,24 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
       }
 
       links.push(link);
+      namespaces.push(getLinkAlias(linkDirective) ?? link.name);
     } catch (error) {
       errors.push(
         error instanceof GraphQLError ? error : new GraphQLError(String(error)),
       );
+    }
+  }
+
+  if (errors.length === 0) {
+    const conflictError = findLinkNameConflict(
+      links.map((link, i) => ({
+        identity: link.identity,
+        namespace: namespaces[i],
+        imports: link.imports,
+      })),
+    );
+    if (conflictError) {
+      errors.push(conflictError);
     }
   }
 
@@ -538,6 +557,145 @@ function extractLinks(subgraph: { name: string; typeDefs: DocumentNode }) {
   return {
     links,
   };
+}
+
+function getLinkAlias(linkDirective: ConstDirectiveNode): string | null {
+  const asArg = linkDirective.arguments?.find((arg) => arg.name.value === "as");
+
+  return asArg?.value.kind === Kind.STRING ? asArg.value.value : null;
+}
+
+const LINK_SPEC_IDENTITY = "https://specs.apollo.dev/link";
+const FEDERATION_SPEC_IDENTITY = "https://specs.apollo.dev/federation";
+/**
+ * Standalone specs whose directive should be imported from the federation spec instead.
+ * [identity, directive name]
+ */
+const SPECS_PROVIDED_BY_FEDERATION = new Map([
+  ["https://specs.apollo.dev/tag", "@tag"],
+  ["https://specs.apollo.dev/inaccessible", "@inaccessible"],
+]);
+
+type LinkedFeature = {
+  identity: string;
+  /**
+   * Prefix of the feature's namespaced names (`namespace__Name`, `@namespace__name`),
+   * its root directive is `@namespace`.
+   */
+  namespace: string | null;
+  imports: readonly LinkImport[];
+};
+
+/**
+ * Finds the first name conflict between linked features and their imports.
+ * Like Apollo composition, only the first conflict of a subgraph is reported.
+ */
+function findLinkNameConflict(
+  linkedFeatures: readonly LinkedFeature[],
+): GraphQLError | null {
+  // The link spec is always linked (implicitly or explicitly) and comes first.
+  const features: LinkedFeature[] = [
+    linkedFeatures.find((f) => f.identity === LINK_SPEC_IDENTITY) ?? {
+      identity: LINK_SPEC_IDENTITY,
+      namespace: "link",
+      imports: [],
+    },
+    ...linkedFeatures.filter((f) => f.identity !== LINK_SPEC_IDENTITY),
+  ];
+
+  const localName = (im: LinkImport) => im.alias ?? im.name;
+  const printImport = (im: LinkImport) =>
+    im.alias ? `"${im.name}" as "${im.alias}"` : `"${im.name}"`;
+
+  const federation = features.find(
+    (f) => f.identity === FEDERATION_SPEC_IDENTITY,
+  );
+
+  // A standalone tag or inaccessible spec clashing with the same directive imported from the federation spec.
+  if (federation) {
+    for (const feature of features) {
+      const directiveName = SPECS_PROVIDED_BY_FEDERATION.get(feature.identity);
+
+      if (
+        directiveName &&
+        federation.imports.some((im) => localName(im) === directiveName) &&
+        (feature.namespace === directiveName.slice(1) ||
+          feature.imports.some((im) => localName(im) === directiveName))
+      ) {
+        return new GraphQLError(
+          `Please import "${directiveName}" from the feature "${FEDERATION_SPEC_IDENTITY}" instead of using "${feature.identity}" to avoid potential unexpected behavior in the future.`,
+          {
+            extensions: {
+              code: "INVALID_LINK_DIRECTIVE_USAGE",
+            },
+          },
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i < features.length; i++) {
+    const feature = features[i];
+    const previousFeatures = features.slice(0, i);
+
+    if (feature.namespace) {
+      const sameNamespace = previousFeatures.find(
+        (f) => f.namespace === feature.namespace,
+      );
+
+      if (sameNamespace) {
+        return new GraphQLError(
+          `Cannot link feature ${feature.identity} as "${feature.namespace}" since another feature "${sameNamespace.identity}" already uses that alias. Please rename the feature to avoid conflicts via "as".`,
+          {
+            extensions: {
+              code: "INVALID_LINK_DIRECTIVE_USAGE",
+            },
+          },
+        );
+      }
+    }
+
+    for (const im of feature.imports) {
+      const name = localName(im);
+      const nameWithoutAt = name.replace(/^@/, "");
+
+      const confusedWith = features.find(
+        (f) =>
+          f !== feature &&
+          f.namespace !== null &&
+          (name === `@${f.namespace}` ||
+            nameWithoutAt.startsWith(`${f.namespace}__`)),
+      );
+
+      if (confusedWith) {
+        return new GraphQLError(
+          `Cannot import ${printImport(im)} from feature "${feature.identity}" since it can be confused with a namespaced name from another linked feature "${confusedWith.identity}". Please rename the import or feature to avoid conflicts via "as".`,
+          {
+            extensions: {
+              code: "INVALID_LINK_DIRECTIVE_USAGE",
+            },
+          },
+        );
+      }
+
+      const previouslyImportedFrom = previousFeatures.find((f) =>
+        f.imports.some((other) => localName(other) === name),
+      );
+
+      if (previouslyImportedFrom) {
+        return new GraphQLError(
+          `Cannot import ${printImport(im)} from feature "${feature.identity}" since it was previously imported from feature "${previouslyImportedFrom.identity}". Please rename the import to avoid conflicts via "as".`,
+          {
+            extensions: {
+              code: "INVALID_LINK_DIRECTIVE_USAGE",
+            },
+          },
+        );
+      }
+    }
+  }
+
+  return null;
 }
 
 /**

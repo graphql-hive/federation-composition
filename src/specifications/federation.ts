@@ -443,6 +443,9 @@ const federationSpecFactory = {
   // Same directives and types as v2.12.
   "v2.13": (prefix: string, imports?: readonly LinkImport[]) =>
     createTypeDefinitions(federationV212Sdl, prefix, imports),
+  // Same directives and types as v2.12.
+  "v2.14": (prefix: string, imports?: readonly LinkImport[]) =>
+    createTypeDefinitions(federationV212Sdl, prefix, imports),
 };
 
 export function getLatestFederationVersion() {

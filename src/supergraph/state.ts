@@ -323,7 +323,27 @@ export function createSupergraphStateBuilder() {
       return subgraphStates.get(graphId);
     },
     links() {
-      return mergeLinks(state.links);
+      // the supergraph only links features of directives merged with @composeDirective.
+      const composedLinks = state.links
+        .map((link) => {
+          const subgraph = state.subgraphs.get(link.graph);
+          return linkWithGraph(
+            {
+              ...link,
+              imports: link.imports.filter(
+                (im) =>
+                  im.kind === "directive" &&
+                  subgraph?.directives.get(
+                    (im.alias ?? im.name).replace(/^@/, ""),
+                  )?.composed === true,
+              ),
+            },
+            link.graph,
+          );
+        })
+        .filter((link) => link.imports.length > 0);
+
+      return mergeLinks(composedLinks);
     },
     build() {
       const transformFields = createFieldsTransformer(state);
