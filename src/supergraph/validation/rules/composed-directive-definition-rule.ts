@@ -1,5 +1,8 @@
 import { GraphQLError } from "graphql";
-import { compareFederationVersions } from "../../../specifications/federation.js";
+import {
+  compareFederationVersions,
+  parseFederationVersion,
+} from "../../../specifications/federation.js";
 import { andList } from "../../../utils/format.js";
 import { SupergraphVisitorMap } from "../../composition/visitor.js";
 import { SupergraphState } from "../../state.js";
@@ -27,12 +30,21 @@ export function ComposedDirectiveDefinitionRule(
     /* linkIdentity */ string,
     { composedDirectives: Set<string>; subgraphs: SubgraphUsingFeature[] }
   >();
+  // Major versions of each feature, over every subgraph linking it.
+  const majorVersions = new Map</* linkIdentity */ string, Set<number>>();
 
   for (const subgraph of supergraph.subgraphs.values()) {
     for (const link of subgraph.links) {
       if (!link.version) {
         continue;
       }
+
+      let majors = majorVersions.get(link.identity);
+      if (!majors) {
+        majors = new Set();
+        majorVersions.set(link.identity, majors);
+      }
+      majors.add(parseFederationVersion(link.version)[0]);
 
       const composedDirectives = link.imports
         .filter((im) => im.kind === "directive")
@@ -63,13 +75,18 @@ export function ComposedDirectiveDefinitionRule(
   }
 
   for (const [identity, feature] of features) {
+    // A feature linked with different major versions has no latest version to take
+    // definitions from: DirectiveCompositionRule reports the mismatch.
+    if ((majorVersions.get(identity)?.size ?? 0) > 1) {
+      continue;
+    }
+
     const latestVersion = feature.subgraphs
       .map((subgraph) => subgraph.version)
       .reduce((latest, version) =>
         compareFederationVersions(version, latest) > 0 ? version : latest,
       );
 
-    // Major version mismatches are reported by DirectiveCompositionRule.
     const subgraphsOnLatestVersion = feature.subgraphs.filter(
       (subgraph) =>
         compareFederationVersions(subgraph.version, latestVersion) === 0,

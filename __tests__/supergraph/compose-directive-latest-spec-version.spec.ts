@@ -529,4 +529,62 @@ testImplementations((api) => {
       }),
     );
   });
+
+  test("only the major version mismatch is reported when a feature is linked with different major versions", () => {
+    const result = api.composeServices([
+      {
+        name: "a",
+        typeDefs: graphql`
+          extend schema
+            @link(
+              url: "https://specs.apollo.dev/federation/v2.3"
+              import: ["@key", "@composeDirective"]
+            )
+            @link(
+              url: "https://myspecs.dev/casing/v1.1"
+              import: ["@lowercase"]
+            )
+            @composeDirective(name: "@lowercase")
+
+          directive @lowercase on FIELD_DEFINITION
+
+          type Query {
+            a: String @lowercase
+          }
+        `,
+      },
+      {
+        name: "b",
+        typeDefs: graphql`
+          extend schema
+            @link(
+              url: "https://specs.apollo.dev/federation/v2.3"
+              import: ["@key", "@composeDirective"]
+            )
+            @link(
+              url: "https://myspecs.dev/casing/v2.3"
+              import: ["@uppercase"]
+            )
+            @composeDirective(name: "@uppercase")
+
+          directive @uppercase on FIELD_DEFINITION
+
+          type Query {
+            b: String @uppercase
+          }
+        `,
+      },
+    ]);
+
+    assertCompositionFailure(result);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        message:
+          'Core feature "https://myspecs.dev/casing" requested to be merged has major version mismatch across subgraphs',
+        extensions: expect.objectContaining({
+          code: "DIRECTIVE_COMPOSITION_ERROR",
+        }),
+      }),
+    ]);
+  });
 });
